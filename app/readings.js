@@ -247,19 +247,28 @@ export function startDashboard() {
       g.cno ?? (tracked.length ? tracked.reduce((sum, sat) => sum + sat.ss, 0) / tracked.length : null)
     const receiving = s.sources.some((v) => v.name === 'gpsd' && v.ok)
     const fallback = s.status_text === 'Network NTP fallback'
-    const advice = !receiving
-      ? 'Waiting for receiver data.'
-      : !c
-        ? 'Chrony is unavailable. The time source is unknown.'
-        : current
-          ? 'The clock is using satellite time.'
-          : g.fix < 2
-            ? g.seen
-              ? 'The receiver hears signals but cannot calculate a position.'
-              : 'The receiver cannot hear any satellites yet.'
-            : !pulse
-              ? 'The receiver has a position. Waiting for its timing pulse.'
-              : 'The receiver has a position. Waiting for Chrony to accept the timing pulse.'
+    const held = c?.stratum === 1 && c.ref === 'PPS' && !current && !fallback
+    const since = held && c.ref_time > 0 && c.ref_time <= s.now ? Math.floor(s.now - c.ref_time) : null
+    const refLabel = held
+      ? 'Holdover' + (since == null ? '' : ' · ' + (since < 120 ? since + 's' : dur(since)))
+      : c
+        ? 'ref ' + c.ref + ' · leap ' + c.leap.toLowerCase()
+        : 'chrony not responding'
+    const advice = fallback
+      ? 'The clock is using network NTP.'
+      : !receiving
+        ? 'Waiting for receiver data.'
+        : !c
+          ? 'Chrony is unavailable. The time source is unknown.'
+          : current
+            ? 'The clock is using satellite time.'
+            : g.fix < 2
+              ? g.seen
+                ? 'The receiver hears signals but cannot calculate a position.'
+                : 'The receiver cannot hear any satellites yet.'
+              : !pulse
+                ? 'The receiver has a position. Waiting for its timing pulse.'
+                : 'The receiver has a position. Waiting for Chrony to accept the timing pulse.'
     $('sync-note').textContent =
       advice + (s.status_text === 'Holdover' ? ' Running on the last correction.' : '')
     $('reception-updated').textContent = 'Updated ' + localTime.format(s.now * 1000)
@@ -334,9 +343,11 @@ export function startDashboard() {
       tile(
         'Stratum',
         c ? String(c.stratum) : '—',
-        c ? `ref ${c.ref} · leap ${c.leap.toLowerCase()}` : 'chrony not responding',
+        refLabel,
         HELP.stratum,
-        c && HELP.ref,
+        held
+          ? 'Time since the last PPS correction. Chrony may still report stratum 1 until a network source takes over.'
+          : c && HELP.ref,
       ),
       tile(
         'Frequency error',

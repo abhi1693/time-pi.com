@@ -104,3 +104,28 @@ test('a sustained status outage keeps the normal history cadence', async ({ page
   await expect(badge).toHaveText('Status unavailable')
   expect(refreshes).toBe(0)
 })
+
+test('stratum one without fresh PPS shows the age of the last correction', async ({ page }) => {
+  const now = start.getTime() / 1000
+  await mockTelemetry(page, () => now * 1000, {
+    status: 'warn',
+    status_text: 'Holdover',
+    pulse_age: 38,
+    chrony: { stratum: 1, ref: 'PPS', ref_time: now - 43, leap: 'Normal' },
+    gnss: { seen: 1, used: 0, fix: 1 },
+  })
+  await page.goto('/')
+  const tile = page.locator('#tiles .tile').filter({ hasText: 'Stratum' })
+  await expect(tile.locator('.value')).toHaveText('1')
+  await expect(tile).toContainText('Holdover · 43s')
+  await mockTelemetry(page, () => now * 1000, {
+    status: 'warn',
+    status_text: 'Network NTP fallback',
+    pulse_age: null,
+    chrony: { stratum: 2, ref: 'Network', ref_time: now - 15, leap: 'Normal' },
+  })
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(tile.locator('.value')).toHaveText('2')
+  await expect(tile).toContainText('ref Network')
+  await expect(page.locator('#sync-note')).toContainText('using network NTP')
+})

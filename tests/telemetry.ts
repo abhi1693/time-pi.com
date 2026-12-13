@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 const windows = { '1h': 3600, '24h': 86400, '7d': 604800, '30d': 2592000 }
 const peer = 'time.example.org'
 
-export async function mockTelemetry(page: Page, nowMs = Date.now) {
+export async function mockTelemetry(page: Page, nowMs = Date.now, status: Record<string, unknown> = {}) {
   await page.route('**/api/status?server=ntp1', (route) =>
     route.fulfill({
       json: {
@@ -22,6 +22,7 @@ export async function mockTelemetry(page: Page, nowMs = Date.now) {
         },
         peers: [{ name: peer, mode: '^', state: '?', reach: '377', poll: 6, offset: 0.002 }],
         comparisons: [peer],
+        ...status,
       },
     }),
   )
