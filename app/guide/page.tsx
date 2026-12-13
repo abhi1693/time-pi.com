@@ -1,4 +1,4 @@
-import { origin, pageMetadata } from '../site'
+import { brand, origin, pageMetadata } from '../site'
 import styles from './guide.module.css'
 
 export const metadata = pageMetadata(
@@ -48,6 +48,7 @@ const questions = [
 const structuredData = {
   '@context': 'https://schema.org',
   '@graph': [
+    brand,
     {
       '@type': 'BreadcrumbList',
       '@id': `${origin}/guide/#breadcrumbs`,
@@ -62,6 +63,7 @@ const structuredData = {
       url: `${origin}/guide/`,
       name: 'NTP setup guide',
       inLanguage: 'en',
+      about: { '@id': brand['@id'] },
       isPartOf: { '@id': `${origin}/#site` },
       breadcrumb: { '@id': `${origin}/guide/#breadcrumbs` },
       mainEntity: questions.map(({ question, answer }) => ({
@@ -83,7 +85,10 @@ export default function Guide() {
         }}
       />
       <nav id="breadcrumbs" className={styles.crumbs} aria-label="Breadcrumb">
-        <a href="/">NTP dashboard</a>
+        <a href="/">
+          <img className="logo" src="/favicon.svg" width="24" height="24" alt="" />
+          NTP dashboard
+        </a>
         <span aria-hidden="true">/</span>
         <span aria-current="page">Setup guide</span>
       </nav>

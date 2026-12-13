@@ -117,3 +117,32 @@ test('public clock, charts, setup and guide', async ({ page, isMobile }) => {
   })
   expect(errors).toEqual([])
 })
+
+test('history can render before the first clock sample', async ({ page }) => {
+  test.skip(process.env.TEST_STATIC !== '1', 'Requires controlled response ordering')
+  await mockTelemetry(page)
+  // Hold status while the charts load. Freeze timers so the initial clock
+  // must be set by the sample itself, without waiting for the next tick.
+  const now = new Date('2026-01-01T12:00:00Z')
+  await page.clock.install({ time: now })
+  await page.clock.pauseAt(new Date(now.getTime() + 1000))
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/status?server=ntp1', async (route) => {
+    await gate
+    await route.fallback()
+  })
+  await page.goto('/?range=7d', { waitUntil: 'domcontentloaded' })
+  try {
+    await expect(page.locator('#plot-reception svg')).toBeVisible()
+    await expect(page.locator('#clock-time')).toHaveText('--:--:--')
+    await expect(page.locator('.tile.pending')).toHaveCount(8)
+  } finally {
+    release()
+  }
+  await expect(page.locator('#clock-time')).toHaveText(/\d+:\d+:\d+/)
+  await expect(page.locator('.tile.pending')).toHaveCount(0)
+  await expect(page.locator('#plot-peers svg')).toBeVisible()
+})

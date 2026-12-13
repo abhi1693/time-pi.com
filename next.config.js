@@ -9,7 +9,8 @@ const common = {
 }
 
 module.exports = (phase) => {
-  if (phase !== PHASE_DEVELOPMENT_SERVER) return { ...common, output: 'export' }
+  if (phase !== PHASE_DEVELOPMENT_SERVER)
+    return { ...common, output: 'export', experimental: { inlineCss: true } }
   return {
     ...common,
     allowedDevOrigins: process.env.DEV_ORIGIN ? [process.env.DEV_ORIGIN] : [],

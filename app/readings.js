@@ -1,5 +1,5 @@
 // Chart renderer adapted from geerlingguy/time-pi (GPL-3.0-or-later).
-// React owns the shell and dialog. A single mount owns live readings and SVG.
+// One controller owns live readings, timers and SVG for the selected clock.
 export function startDashboard() {
   const $ = (id) => document.getElementById(id)
   const controller = new AbortController()
@@ -163,9 +163,7 @@ export function startDashboard() {
     return el(
       'tr',
       {},
-      ...cells.map((c) =>
-        c instanceof Node && c.tagName === (head ? 'TH' : 'TD') ? c : el(head ? 'th' : 'td', {}, c),
-      ),
+      ...cells.map((c) => (c instanceof HTMLTableCellElement ? c : el(head ? 'th' : 'td', {}, c))),
     )
   }
   function tip(text, help) {
@@ -354,11 +352,15 @@ export function startDashboard() {
         : w
     const rows = [
       row(['', ...wins.map(head)], true),
-      row([el('td', {}, tip('Locked', HELP.locked)), ...wins.map((w) => numCell(pct(st[w].avail)))]),
+      row([
+        el('th', { scope: 'row' }, tip('Locked', HELP.locked)),
+        ...wins.map((w) => numCell(pct(st[w].avail))),
+      ]),
     ]
     for (const [src, [name, , short]] of Object.entries(SERVO)) {
       if (!wins.some((w) => st[w][src])) continue
-      const label = (text, help) => el('td', {}, tip(short + ' ' + text, `${name}: ${help}`))
+      const label = (text, help) =>
+        el('th', { scope: 'row' }, tip(short + ' ' + text, `${name}: ${help}`))
       rows.push(row([label('σ', HELP.sd), ...wins.map((w) => numCell(si(st[w][src]?.sd)))]))
       rows.push(row([label('mean', HELP.mean), ...wins.map((w) => numCell(si(st[w][src]?.mean, true)))]))
       rows.push(row([label('max |x|', HELP.max), ...wins.map((w) => numCell(si(st[w][src]?.max)))]))
@@ -1078,8 +1080,14 @@ export function startDashboard() {
         bestAt = t1
         clockOffset = s.now * 1000 - (t0 + t1) / 2
       }
+      const firstSample = !status
       lastSuccess = t1
       status = s
+      // Replace the placeholder immediately, then tick on server-second boundaries.
+      clearTimeout(tickTimer)
+      tick()
+      // History can arrive first. Reapply Chrony's excluded peers once known.
+      if (firstSample && history) renderHistory()
       $('status').className = 'pill ' + s.status
       if ($('status-text').textContent !== s.status_text) $('status-text').textContent = s.status_text
       renderTiles(s)
@@ -1201,14 +1209,12 @@ export function startDashboard() {
     h.append(el('a', { class: 'anchor', href: '#' + h.id, 'aria-label': 'Link to ' + name }, '#'))
   }
   // Charts and tables change the layout once loaded, so jump to a linked heading again.
-  loadStatus()
-    .then(() => !signal.aborted && loadHistory())
-    .then(
-      () =>
-        !signal.aborted &&
-        location.hash &&
-        document.getElementById(location.hash.slice(1))?.scrollIntoView(),
-    )
+  Promise.all([loadStatus(), loadHistory()]).then(
+    () =>
+      !signal.aborted &&
+      location.hash &&
+      document.getElementById(location.hash.slice(1))?.scrollIntoView(),
+  )
   // Only poll while the tab is visible; catch up as soon as it's shown again.
   function poll() {
     if (document.hidden) return

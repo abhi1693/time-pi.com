@@ -7,5 +7,7 @@
 !app/**
 !public/
 !public/**
+!scripts/
+!scripts/export.mjs
 !tests/
 !tests/export.test.mjs

@@ -1,11 +1,12 @@
 import Dashboard from './Dashboard'
-import { description, origin, pageMetadata } from './site'
+import { brand, description, origin, pageMetadata } from './site'
 
 export const metadata = pageMetadata('Live NTP dashboard and satellite clock', description, '/')
 
 const schema = {
   '@context': 'https://schema.org',
   '@graph': [
+    brand,
     {
       '@type': 'WebSite',
       '@id': origin + '/#site',
@@ -30,6 +31,7 @@ const schema = {
       mainEntity: {
         '@type': 'Service',
         name: 'Time Pi public NTP server',
+        brand: { '@id': brand['@id'] },
         serviceType: 'Network Time Protocol',
         description: 'Synchronize clocks using ntp1.time-pi.com on UDP port 123.',
         url: origin + '/guide/',

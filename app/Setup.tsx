@@ -1,98 +1,19 @@
-'use client'
-
-import { useEffect, useRef, useState } from 'react'
-
-function browserOS() {
-  const hints = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
-  const platform = hints?.platform || navigator.platform || ''
-  const device = platform + ' ' + navigator.userAgent
-  if (/Android/i.test(device)) return 'android'
-  if (/CrOS|Chrome OS/i.test(device)) return 'chromeos'
-  // iPads requesting a desktop site can identify themselves as Macs.
-  if (
-    /iPhone|iPad|iPod|\biOS\b/i.test(device) ||
-    (/Mac/i.test(platform) && navigator.maxTouchPoints > 1)
+function copyButton(id: string, label: string) {
+  return (
+    <button type="button" data-copy={id} aria-label={label}>
+      Copy
+    </button>
   )
-    return 'ios'
-  if (/Windows|Win32|Win64/i.test(device)) return 'windows'
-  if (/Mac/i.test(device)) return 'macos'
-  if (/Linux/i.test(device)) return 'linux'
-  return 'other'
-}
-
-async function copyCode(code: HTMLElement) {
-  try {
-    await navigator.clipboard.writeText(code.textContent ?? '')
-    return true
-  } catch {
-    // Retain the selection for manual copying if the browser denies both methods.
-    const selection = window.getSelection()
-    if (!selection) return false
-    selection.selectAllChildren(code)
-    try {
-      if (document.execCommand('copy')) {
-        selection.removeAllRanges()
-        return true
-      }
-    } catch {
-      return false
-    }
-    return false
-  }
 }
 
 export default function Setup({ hostname }: { hostname: string }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const osField = useRef<HTMLSelectElement>(null)
-  const [os, setOS] = useState('')
-  const [service, setService] = useState('chrony')
-  const [result, setResult] = useState<{ copied: string; message: string } | null>(null)
-  const steps = os === 'linux' ? service : os
-
-  useEffect(() => {
-    if (!result?.copied) return
-    const timer = window.setTimeout(() => setResult(null), 1800)
-    return () => window.clearTimeout(timer)
-  }, [result])
-
-  function openSetup() {
-    if (!os) setOS(browserOS())
-    const modal = dialog.current
-    if (!modal) return
-    modal.showModal()
-    modal.scrollTop = 0
-    osField.current?.focus({ preventScroll: true })
-  }
-
-  async function copy(id: string) {
-    const code = document.getElementById(id)
-    if (!code) return
-    const copied = await copyCode(code)
-    if (!dialog.current?.open || !code.getClientRects().length) return
-    setResult({
-      copied: copied ? id : '',
-      message: copied ? 'Copied ' + code.textContent : 'Text selected. Use your device’s Copy command.',
-    })
-  }
-
-  function copyButton(id: string, label: string) {
-    return (
-      <button type="button" data-copy={id} aria-label={label} onClick={() => copy(id)}>
-        {result?.copied === id ? 'Copied' : 'Copy'}
-      </button>
-    )
-  }
-
   return (
     <>
       <button
         type="button"
         id="use-this-time-server"
-        ref={trigger}
         aria-haspopup="dialog"
         aria-controls="setup-dialog"
-        onClick={openSetup}
       >
         <svg
           aria-hidden="true"
@@ -111,27 +32,11 @@ export default function Setup({ hostname }: { hostname: string }) {
           Set up<span className="sr-only"> time server</span>
         </span>
       </button>
-      <dialog
-        id="setup-dialog"
-        ref={dialog}
-        aria-labelledby="setup-title"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close()
-        }}
-        onClose={() => {
-          setResult(null)
-          trigger.current?.focus({ preventScroll: true })
-        }}
-      >
+      <dialog id="setup-dialog" aria-labelledby="setup-title">
         <div className="setup-card">
           <div className="setup-heading">
             <h2 id="setup-title">Use this time server</h2>
-            <button
-              type="button"
-              id="setup-close"
-              aria-label="Close setup"
-              onClick={() => dialog.current?.close()}
-            >
+            <button type="button" id="setup-close" aria-label="Close setup">
               <svg
                 aria-hidden="true"
                 width="20"
@@ -157,15 +62,7 @@ export default function Setup({ hostname }: { hostname: string }) {
           <div className="setup-fields">
             <label>
               Operating system
-              <select
-                id="setup-os"
-                ref={osField}
-                value={os || 'other'}
-                onChange={(event) => {
-                  setOS(event.target.value)
-                  setResult(null)
-                }}
-              >
+              <select id="setup-os" defaultValue="other">
                 <option value="windows">Windows</option>
                 <option value="macos">macOS</option>
                 <option value="linux">Linux</option>
@@ -175,23 +72,16 @@ export default function Setup({ hostname }: { hostname: string }) {
                 <option value="other">Other</option>
               </select>
             </label>
-            <label id="setup-linux" hidden={os !== 'linux'}>
+            <label id="setup-linux" hidden>
               Time service
-              <select
-                id="setup-service"
-                value={service}
-                onChange={(event) => {
-                  setService(event.target.value)
-                  setResult(null)
-                }}
-              >
+              <select id="setup-service" defaultValue="chrony">
                 <option value="chrony">Chrony</option>
                 <option value="timesyncd">systemd-timesyncd</option>
               </select>
             </label>
           </div>
           <div id="setup-steps">
-            <ol data-setup="windows" hidden={steps !== 'windows'}>
+            <ol data-setup="windows" hidden>
               <li>
                 Open <strong>Control Panel → Date and Time → Internet Time</strong>.
               </li>
@@ -203,7 +93,7 @@ export default function Setup({ hostname }: { hostname: string }) {
                 and <strong>OK</strong>.
               </li>
             </ol>
-            <ol data-setup="macos" hidden={steps !== 'macos'}>
+            <ol data-setup="macos" hidden>
               <li>
                 Open <strong>System Settings → General → Date &amp; Time</strong>.
               </li>
@@ -215,7 +105,7 @@ export default function Setup({ hostname }: { hostname: string }) {
                 <strong>Done</strong>.
               </li>
             </ol>
-            <ol data-setup="chrony" hidden={steps !== 'chrony'}>
+            <ol data-setup="chrony" hidden>
               <li>
                 Open <code>/etc/chrony/chrony.conf</code> on Debian or Ubuntu, or{' '}
                 <code>/etc/chrony.conf</code> on Fedora or RHEL.
@@ -232,7 +122,7 @@ export default function Setup({ hostname }: { hostname: string }) {
                 RHEL), then check <code>chronyc sources -n</code>.
               </li>
             </ol>
-            <ol data-setup="timesyncd" hidden={steps !== 'timesyncd'}>
+            <ol data-setup="timesyncd" hidden>
               <li>
                 Open <code>/etc/systemd/timesyncd.conf</code>.
               </li>
@@ -248,19 +138,19 @@ export default function Setup({ hostname }: { hostname: string }) {
                 <code>timedatectl timesync-status</code>.
               </li>
             </ol>
-            <p data-setup="android" hidden={steps !== 'android'}>
+            <p data-setup="android" hidden>
               Standard Android settings don’t offer a custom time server. To set up another device,
               select its operating system above.
             </p>
-            <p data-setup="ios" hidden={steps !== 'ios'}>
+            <p data-setup="ios" hidden>
               iOS and iPadOS don’t offer a custom time server in Settings. To set up another device,
               select its operating system above.
             </p>
-            <p data-setup="chromeos" hidden={steps !== 'chromeos'}>
+            <p data-setup="chromeos" hidden>
               ChromeOS sets the time automatically. To set up another device, select its operating system
               above.
             </p>
-            <ol data-setup="other" hidden={steps !== 'other'}>
+            <ol data-setup="other" hidden>
               <li>
                 Open your device’s date and time settings and look for <strong>NTP</strong> or{' '}
                 <strong>Network time</strong>.
@@ -271,9 +161,7 @@ export default function Setup({ hostname }: { hostname: string }) {
               <li>Save your settings and start a time sync.</li>
             </ol>
           </div>
-          <div id="copy-result" className={result?.copied ? 'small sr-only' : 'small'} role="status">
-            {result?.message}
-          </div>
+          <div id="copy-result" className="small" role="status" />
           <p className="small">
             <a href="/guide/">Setup guide and troubleshooting</a>
           </p>

@@ -35,6 +35,30 @@ for (const route of ['/', '/guide/']) {
     const schema = elements('script')
       .filter((node) => attr(node, 'type') === 'application/ld+json')
       .flatMap((node) => JSON.parse(textContent(node))['@graph'])
+    const logos = elements('meta').filter((n) => attr(n, 'property') === 'og:logo')
+    assert.deepEqual(
+      logos.map((n) => attr(n, 'content')),
+      [site + '/logo.png'],
+    )
+    assert.equal(schema.find((n) => n['@type'] === 'Brand').logo.url, site + '/logo.png')
+    assert.ok(elements('img').some((n) => attr(n, 'src') === '/favicon.svg'))
+    assert.ok(
+      elements('link').some(
+        (n) => attr(n, 'rel') === 'apple-touch-icon' && attr(n, 'href') === '/apple-touch-icon.png',
+      ),
+    )
+    assert.ok(elements('style').length)
+    assert.ok(
+      !elements('link').some((n) => attr(n, 'rel') === 'stylesheet' || attr(n, 'as') === 'script'),
+    )
+    const scripts = elements('script').filter((n) => attr(n, 'type') !== 'application/ld+json')
+    assert.equal(scripts.length, route === '/' ? 1 : 0)
+    if (route === '/') {
+      assert.equal(attr(scripts[0], 'type'), 'module')
+      const src = attr(scripts[0], 'src')
+      assert.match(src, /^\/_next\/static\/chunks\/time-pi-[A-Z0-9]+\.js$/)
+      assert.ok(read(src.slice(1)).length > 0)
+    }
     assert.equal(elements('h1').length, 1)
     const commands = elements('code').map(textContent)
     assert.ok(commands.some((value) => value === 'ntp1.time-pi.com'))
@@ -66,4 +90,20 @@ test('Site map, bot guidance and preview image are ready', () => {
   const png = readFileSync(new URL('../out/social.png', import.meta.url))
   assert.equal(png.readUInt32BE(16), 1200)
   assert.equal(png.readUInt32BE(20), 630)
+})
+
+test('Brand icons are available at the declared resolutions', () => {
+  const manifest = JSON.parse(read('manifest.webmanifest'))
+  for (const [name, size] of [
+    ['logo.png', 512],
+    ['icon-192.png', 192],
+    ['apple-touch-icon.png', 180],
+  ]) {
+    const png = readFileSync(new URL('../out/' + name, import.meta.url))
+    assert.equal(png.readUInt32BE(16), size)
+    assert.equal(png.readUInt32BE(20), size)
+    if (size !== 180)
+      assert.ok(manifest.icons.some((i) => i.src === '/' + name && i.sizes === size + 'x' + size))
+  }
+  assert.equal(readFileSync(new URL('../out/favicon.ico', import.meta.url)).readUInt16LE(4), 3)
 })

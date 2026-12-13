@@ -1,6 +1,13 @@
 import type { Metadata } from 'next'
 
 export const origin = 'https://time-pi.com'
+export const logo = origin + '/logo.png'
+export const brand = {
+  '@type': 'Brand',
+  '@id': origin + '/#brand',
+  name: 'Time Pi',
+  logo: { '@type': 'ImageObject', url: logo, width: 512, height: 512 },
+}
 export const clocks = ['ntp1'] as const
 export const description =
   'Check the live clock, GNSS lock, satellite reception and timing history of ntp1.time-pi.com. Sync your devices with Time Pi over NTP on UDP port 123.'

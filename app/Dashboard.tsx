@@ -1,9 +1,6 @@
-'use client'
-
-import { useEffect, useState } from 'react'
+import Mount from './Mount'
 import { clocks } from './site'
 import Setup from './Setup'
-import { startDashboard } from './readings'
 
 function Ranges() {
   return (
@@ -18,45 +15,19 @@ function Ranges() {
 }
 
 export default function Dashboard() {
-  const [selected, setSelected] = useState<string>(clocks[0])
+  const selected = clocks[0]
   const hostname = selected + '.time-pi.com'
-  useEffect(() => {
-    const key = new URLSearchParams(window.location.search).get('server')
-    if (key && selected !== key && clocks.some((clock) => clock === key)) {
-      setSelected(key)
-      return
-    }
-    return startDashboard()
-  }, [selected])
   return (
     <>
+      <Mount />
       <main>
         <header>
           <h1>
-            <svg aria-hidden="true" width="34" height="26" viewBox="0 0 34 26">
-              <path
-                d="M2 21H9V5h14v16h9"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="3"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-            </svg>
+            <img className="logo" src="/favicon.svg" width="34" height="34" alt="" />
             Time Pi<span className="sr-only"> NTP dashboard</span>
           </h1>
           <div className="server-picker">
-            <select
-              id="server"
-              autoComplete="off"
-              aria-label="Time server"
-              value={selected}
-              onChange={(event) => {
-                const url = new URL(window.location.href)
-                url.searchParams.set('server', event.target.value)
-                window.location.assign(url)
-              }}
-            >
+            <select id="server" autoComplete="off" aria-label="Time server" defaultValue={selected}>
               {clocks.map((key) => (
                 <option key={key} value={key}>
                   {key}.time-pi.com
@@ -109,7 +80,11 @@ export default function Dashboard() {
             <a href="/guide/">Read the setup guide</a>.
           </p>
         </noscript>
-        <section className="tiles" aria-label="Current readings" id="tiles"></section>
+        <section className="tiles" aria-label="Current readings" id="tiles">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="tile pending" aria-hidden="true" />
+          ))}
+        </section>
         <div id="sync-note" className="muted small"></div>
 
         <div className="bar">
@@ -291,8 +266,9 @@ export default function Dashboard() {
 
         <footer>
           <p>
-            Time Pi serves Network Time Protocol (NTP) requests at <strong>{hostname}</strong> on UDP
-            port 123. <a href="/guide/#measurements">How to read the charts</a>
+            Time Pi serves Network Time Protocol (NTP) requests at{' '}
+            <strong id="server-host">{hostname}</strong> on UDP port 123.{' '}
+            <a href="/guide/#measurements">How to read the charts</a>
           </p>
           <div className="services" id="services"></div>
           <div className="muted">

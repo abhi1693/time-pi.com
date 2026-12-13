@@ -412,6 +412,7 @@ html:has(#setup-dialog[open]) {
   }
 }
 #sync-note {
+  min-height: 1lh;
   margin-top: 0.5rem;
 }
 .reception-now {
@@ -929,8 +930,8 @@ main > header h1 {
   font-weight: 720;
   letter-spacing: -0.045em;
 }
-main > header h1 svg {
-  color: var(--ok-ink);
+.logo {
+  flex: none;
 }
 .jump {
   display: flex;
@@ -969,13 +970,28 @@ main > header h1 svg {
   }
 }
 .tiles {
-  min-height: 11rem;
+  grid-auto-rows: minmax(6.15rem, auto);
   gap: 0.75rem;
 }
 .tile {
   padding: 0.65rem 0.85rem;
   border-radius: 0.6rem;
   background: color-mix(in srgb, var(--line) 23%, var(--bg));
+}
+.tile.pending::before,
+.tile.pending::after {
+  content: '';
+  display: block;
+  background: var(--line);
+  width: 55%;
+  margin-top: 0.45rem;
+  border-radius: 0.25rem;
+  height: 0.55rem;
+}
+.tile.pending::after {
+  width: 34%;
+  height: 1rem;
+  margin-top: 0.7rem;
 }
 .tile .value {
   font-weight: 600;
@@ -999,9 +1015,18 @@ main > header h1 svg {
 footer p {
   margin: 0 0 0.9rem;
 }
+@media (max-width: 500px) {
+  #clock-sub {
+    min-height: 2lh;
+  }
+  #local-clock {
+    min-height: 1.72em;
+    align-content: center;
+  }
+}
 @media (max-width: 639px) {
   .tiles {
-    min-height: 23rem;
+    grid-auto-rows: minmax(6rem, auto);
     gap: 0.5rem;
   }
   .tile {

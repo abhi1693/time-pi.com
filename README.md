@@ -15,7 +15,9 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). Development requests to `/api/status` and `/api/history` use the public HTTPS endpoints. No local clock hardware or credentials are required. To test from a second device on a trusted network, set `DEV_ORIGIN` in an untracked `.env.local` to the dev machine’s hostname or address without a scheme or port. Restart the dev server after changing this setting.
 
-The App Router renders the dashboard, guide and discovery files at build time. `app/Dashboard.tsx` owns navigation and the clock selector. `app/Setup.tsx` handles OS detection and client configuration. `app/readings.js` updates the clock and SVG plots while the page is visible. Share a range with a link such as [24 hours of satellite data](https://time-pi.com/?range=24h#satellites).
+Run `npm run build` for production. Next.js prerenders both routes with inline styles. The export step in `scripts/export.mjs` removes framework boot scripts from these static pages. The guide needs no JavaScript. The dashboard loads one hashed module built from `app/client.ts` and `app/readings.js`. The same controller runs in development through `app/Mount.tsx`. Keep interactions in that controller and test the export when adding new client features.
+
+The dashboard fetches status and history in parallel. Only fresh status samples set the clock. The first valid sample displays immediately, then the display ticks on server-second boundaries. Share a range with a link such as [24 hours of satellite data](https://time-pi.com/?range=24h#satellites).
 
 ## Validation
 
@@ -54,7 +56,7 @@ Serve the static export at the domain root. Keep `/guide/` at its canonical URL 
 | [Status](https://time-pi.com/api/status?server=ntp1) | Fresh clock sample, lock, peers and stability. Send `Cache-Control: no-store`. |
 | [History](https://time-pi.com/api/history?server=ntp1&range=1h) | Clock, peer and satellite series. The range can be `1h`, `24h`, `7d` or `30d`. |
 
-The site publishes [robots.txt](https://time-pi.com/robots.txt), a [sitemap](https://time-pi.com/sitemap.xml), [llms.txt](https://time-pi.com/llms.txt) and a [plain-text reference](https://time-pi.com/llms-full.txt). Update the guide and text reference together. The sharing image in `public/social.png` is a 1200 × 630 rendering of `assets/social.svg`.
+The site publishes [robots.txt](https://time-pi.com/robots.txt), a [sitemap](https://time-pi.com/sitemap.xml), [llms.txt](https://time-pi.com/llms.txt) and a [plain-text reference](https://time-pi.com/llms-full.txt). Update the guide and text reference together. The dashboard and guide use the clock mark from `public/favicon.svg`. Its raster exports include the 512×512 `/logo.png` used for `og:logo` and structured data, a 192px manifest icon, a 180px Apple touch icon and a multi-size favicon. The sharing image in `public/social.png` is a 1200 × 630 rendering of `assets/social.svg`.
 
 ## License and credits
 
