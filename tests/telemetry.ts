@@ -3,11 +3,11 @@ import type { Page } from '@playwright/test'
 const windows = { '1h': 3600, '24h': 86400, '7d': 604800, '30d': 2592000 }
 const peer = 'time.example.org'
 
-export async function mockTelemetry(page: Page) {
+export async function mockTelemetry(page: Page, nowMs = Date.now) {
   await page.route('**/api/status?server=ntp1', (route) =>
     route.fulfill({
       json: {
-        now: Date.now() / 1000,
+        now: nowMs() / 1000,
         status: 'ok',
         status_text: 'Locked to GNSS',
         pulse_age: 0.5,
@@ -27,7 +27,7 @@ export async function mockTelemetry(page: Page) {
   )
   await page.route('**/api/history?server=ntp1&range=*', (route) => {
     const range = new URL(route.request().url()).searchParams.get('range') as keyof typeof windows
-    const now = Math.floor(Date.now() / 60000) * 60
+    const now = Math.floor(nowMs() / 60000) * 60
     const step = Math.max(60, windows[range] / 60)
     const times = Array.from({ length: 60 }, (_, i) => now - (60 - i) * step)
     return route.fulfill({

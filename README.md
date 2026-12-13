@@ -17,7 +17,9 @@ Open [localhost:3000](http://localhost:3000). Development requests to `/api/stat
 
 Run `npm run build` for production. Next.js prerenders both routes with inline styles. The export step in `scripts/export.mjs` removes framework boot scripts from these static pages. The guide needs no JavaScript. The dashboard loads one hashed module built from `app/client.ts` and `app/readings.js`. The same controller runs in development through `app/Mount.tsx`. Keep interactions in that controller and test the export when adding new client features.
 
-The dashboard fetches status and history in parallel. Only fresh status samples set the clock. The first valid sample displays immediately, then the display ticks on server-second boundaries. Share a range with a link such as [24 hours of satellite data](https://time-pi.com/?range=24h#satellites).
+The dashboard fetches status and history in parallel. Only fresh status samples set the clock. The first valid sample displays immediately, then the display ticks on server-second boundaries. The clock advances using monotonic elapsed time so a correction on your device changes the comparison independently. Focus or tap the question mark beside the comparison to see the sample time and HTTPS round trip.
+
+The clock clears after 15 seconds without a valid reading. A failed chart refresh keeps the last successful data for the same range with its timestamp. Both endpoints refresh when the browser comes back online. Share a range with a link such as [24 hours of satellite data](https://time-pi.com/?range=24h#satellites).
 
 ## Validation
 

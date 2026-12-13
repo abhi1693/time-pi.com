@@ -79,7 +79,7 @@ export function startDashboard() {
   let range = new URLSearchParams(location.search).get('range') || '1h',
     status = null,
     history = null,
-    clockOffset = 0,
+    serverEpoch = 0,
     bestRtt = Infinity
   const STATUS_MS = 5000,
     HISTORY_MS = 60000
@@ -87,9 +87,13 @@ export function startDashboard() {
   if (!Object.hasOwn(WINDOWS, range)) range = '1h'
   for (const button of document.querySelectorAll('.range button'))
     button.setAttribute('aria-pressed', button.dataset.r === range)
-  let historyRequest = 0
+  let statusRequest,
+    historyRequest,
+    lastWallTime,
+    unavailable = false
+  const STALE_MS = STATUS_MS * 3
   let lastStatus = 0,
-    lastHistory = 0,
+    lastHistory = -Infinity,
     lastSuccess = 0,
     bestAt = 0
 
@@ -184,14 +188,18 @@ export function startDashboard() {
     minute: '2-digit',
   })
   function tick() {
-    if (!lastSuccess || Math.abs(Date.now() - lastSuccess) > STATUS_MS * 3) {
+    const elapsed = performance.now()
+    if (!status || elapsed - lastSuccess > STALE_MS || Math.abs(Date.now() - lastWallTime) > STALE_MS) {
+      if (status) markUnavailable()
       $('clock-time').textContent = '--:--:--'
       $('clock-zone').textContent = ''
-      $('clock-sub').textContent = ' '
+      $('clock-comparison').textContent = ' '
+      $('clock-help').hidden = true
       tickTimer = setTimeout(tick, 1000)
       return
     }
-    const now = new Date(Date.now() + clockOffset)
+    // Keep server time independent of adjustments to the device's wall clock.
+    const now = new Date(serverEpoch + elapsed)
     $('clock-time').textContent = localTime.format(now)
     $('clock-zone').textContent =
       localZone.formatToParts(now).find((p) => p.type === 'timeZoneName')?.value ?? ''
@@ -200,15 +208,13 @@ export function startDashboard() {
   }
   function clockSub(now) {
     const date = localDate.format(now)
-    if (!isFinite(bestRtt) || Date.now() - lastSuccess > STATUS_MS * 3)
-      return ($('clock-sub').textContent = date)
-    const off = -clockOffset,
+    const off = Date.now() - now.getTime(),
       err = bestRtt / 2
     const verdict =
       Math.abs(off) <= err
         ? `is in sync (±${err.toFixed(0)} ms)`
         : `is ${Math.abs(off).toFixed(0)} ms ${off > 0 ? 'ahead' : 'behind'} (±${err.toFixed(0)} ms)`
-    $('clock-sub').textContent = `${date} · Your device ${verdict}`
+    $('clock-comparison').textContent = `${date} · Your device ${verdict}`
   }
 
   // --- tiles ---
@@ -1054,40 +1060,61 @@ export function startDashboard() {
 
   // --- data ---
   async function loadStatus() {
-    const t0 = (lastStatus = Date.now())
+    statusRequest?.abort()
+    const request = (statusRequest = new AbortController())
+    // Expire stalled requests before the next poll can supersede them.
+    const timeout = setTimeout(() => request.abort(), STATUS_MS - 250)
+    const t0 = (lastStatus = performance.now())
+    const wallStart = Date.now()
     try {
-      const r = await fetch($('status-link').href, { cache: 'no-store', signal })
+      const r = await fetch($('status-link').href, { cache: 'no-store', signal: request.signal })
       if (!r.ok) throw new Error('Status unavailable')
-      const t1 = Date.now(),
-        s = await r.json()
-      if (!Number.isFinite(s.now)) throw new Error('Missing clock sample')
+      const t1 = performance.now()
+      const s = await r.json()
+      if (signal.aborted || statusRequest !== request) return
+      const wallTime = Date.now()
+      const rtt = t1 - t0
+      if (
+        !Number.isFinite(s.now) ||
+        request.signal.aborted ||
+        performance.now() - t0 >= STATUS_MS ||
+        Math.abs(wallTime - wallStart) > STALE_MS
+      )
+        throw new Error('Invalid clock sample')
       // After boot Chrony may step the clock by hours. Discard any pending
       // history from the old clock and refresh on the next five-second poll.
-      const stepped =
-        status && Math.abs((s.now - status.now) * 1000 - (t1 - lastSuccess)) > STATUS_MS * 3
+      const stepped = status && Math.abs((s.now - status.now) * 1000 - (t1 - lastSuccess)) > STALE_MS
       if (stepped) {
-        historyRequest++
-        lastHistory = 0
+        historyRequest?.abort()
+        historyRequest = null
+        history = null
+        lastHistory = -Infinity
       }
       if (
+        !status ||
         stepped ||
-        t1 < lastSuccess ||
-        t1 - t0 <= bestRtt ||
+        Math.abs(wallTime - lastWallTime) > STALE_MS ||
+        rtt <= bestRtt ||
         t1 - bestAt >= HISTORY_MS ||
-        t1 - lastSuccess > STATUS_MS * 3
+        t1 - lastSuccess > STALE_MS
       ) {
-        bestRtt = t1 - t0
+        bestRtt = rtt
         bestAt = t1
-        clockOffset = s.now * 1000 - (t0 + t1) / 2
+        serverEpoch = s.now * 1000 - (t0 + t1) / 2
+        $('clock-help').dataset.tip =
+          `HTTPS sample at ${localTime.format(s.now * 1000)} · ${rtt.toFixed(1)} ms round trip. The ± estimate is half that delay. Unequal network paths can shift the result.`
       }
+      $('clock-help').hidden = false
       const firstSample = !status
       lastSuccess = t1
+      lastWallTime = wallTime
       status = s
       // Replace the placeholder immediately, then tick on server-second boundaries.
       clearTimeout(tickTimer)
       tick()
       // History can arrive first. Reapply Chrony's excluded peers once known.
       if (firstSample && history) renderHistory()
+      unavailable = false
       $('status').className = 'pill ' + s.status
       if ($('status-text').textContent !== s.status_text) $('status-text').textContent = s.status_text
       renderTiles(s)
@@ -1097,34 +1124,58 @@ export function startDashboard() {
       renderGalmon(s)
       renderPeers(s.peers, s.comparisons)
       renderFooter(s)
-    } catch (e) {
-      if (signal.aborted) return
-      $('status').className = 'pill bad'
-      $('status-text').textContent = 'Status unavailable'
-      $('reception-updated').textContent = 'Live data unavailable'
-      for (const id of ['signal-count', 'position-state', 'timing-state']) $(id).textContent = '—'
-      $('sync-note').textContent = status
-        ? 'Last reading at ' + localTime.format(status.now * 1000) + '. Trying again…'
-        : 'Waiting for the server…'
+    } catch {
+      if (signal.aborted || statusRequest !== request) return
+      markUnavailable()
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+  function markUnavailable() {
+    if (unavailable) return
+    unavailable = true
+    $('status').className = 'pill bad'
+    $('status-text').textContent = 'Status unavailable'
+    $('reception-updated').textContent = 'Live data unavailable'
+    for (const id of ['signal-count', 'position-state', 'timing-state']) $(id).textContent = '—'
+    $('sync-note').textContent = status
+      ? 'Last reading at ' + localTime.format(status.now * 1000) + '. Trying again…'
+      : 'Waiting for the server…'
+  }
+  function historyWarning(message = '') {
+    for (const id of ['history-warning', 'satellite-warning']) {
+      $(id).textContent = message
+      $(id).hidden = !message
     }
   }
   async function loadHistory() {
-    lastHistory = Date.now()
-    const request = ++historyRequest,
-      requested = range,
+    historyRequest?.abort()
+    lastHistory = performance.now()
+    const request = (historyRequest = new AbortController())
+    const timeout = setTimeout(() => request.abort(), 15000)
+    const requested = range,
       path = new URL($('history-link').href)
     path.searchParams.set('range', requested)
     $('history-link').href = path
     for (const p of document.querySelectorAll('.plot')) p.classList.add('loading')
     try {
-      const response = await fetch(path, { signal })
+      const response = await fetch(path, { signal: request.signal })
       if (response.ok === false) throw new Error('History unavailable')
       const data = await response.json()
       if (signal.aborted || request !== historyRequest) return
       history = chartHistory(data, requested)
       renderHistory()
+      historyWarning()
     } catch {
       if (signal.aborted || request !== historyRequest) return
+      // Never show the previous range under a newly selected label.
+      if (history && history.now - history.since === WINDOWS[requested]) {
+        historyWarning(
+          'Last chart update ' + localStamp.format(history.now * 1000) + '. Retrying in a minute.',
+        )
+        return
+      }
+      historyWarning()
       history = null
       for (const key of ['servo', 'peers', 'reception', 'galmon']) {
         $('plot-' + key).replaceChildren(
@@ -1135,8 +1186,11 @@ export function startDashboard() {
       $('lock-timeline').hidden = true
       $('lock-detail').textContent = ''
       $('reception-summary').textContent = 'History unavailable. Retrying in a minute.'
+    } finally {
+      clearTimeout(timeout)
+      if (!signal.aborted && request === historyRequest)
+        for (const p of document.querySelectorAll('.plot')) p.classList.remove('loading')
     }
-    for (const p of document.querySelectorAll('.plot')) p.classList.remove('loading')
   }
   function showHint(t) {
     if (!t.dataset.tip) return
@@ -1216,18 +1270,30 @@ export function startDashboard() {
       document.getElementById(location.hash.slice(1))?.scrollIntoView(),
   )
   // Only poll while the tab is visible; catch up as soon as it's shown again.
-  function poll() {
+  function poll(force = false) {
     if (document.hidden) return
-    const now = Date.now()
-    if (now - lastStatus >= STATUS_MS) loadStatus()
-    if (now - lastHistory >= HISTORY_MS) loadHistory()
+    const now = performance.now()
+    // Some browsers pause performance.now() during sleep. Compare successive
+    // polls, so a failed status endpoint cannot accelerate history requests.
+    const wall = Date.now()
+    const resumed = Math.abs(wall - lastPoll) > STALE_MS
+    lastPoll = wall
+    if (force || resumed || now - lastStatus >= STATUS_MS - 1) loadStatus()
+    if (force || resumed || now - lastHistory >= HISTORY_MS - 1) loadHistory()
   }
-  const timer = setInterval(poll, 5000)
-  on(document, 'visibilitychange', poll)
+  let lastPoll = Date.now()
+  const timer = setInterval(poll, STATUS_MS)
+  on(document, 'visibilitychange', () => poll())
+  on(window, 'online', () => {
+    if (document.hidden) lastPoll = -Infinity
+    else poll(true)
+  })
   tick()
 
   return () => {
     controller.abort()
+    statusRequest?.abort()
+    historyRequest?.abort()
     clearInterval(timer)
     clearTimeout(tickTimer)
     observer.disconnect()

@@ -70,7 +70,17 @@ export default function Dashboard() {
             <Setup hostname={hostname} />
           </div>
           <div id="clock-sub" className="muted small">
-            &nbsp;
+            <span id="clock-comparison">&nbsp;</span>{' '}
+            <button
+              type="button"
+              className="help"
+              id="clock-help"
+              aria-label="About your clock comparison"
+              aria-describedby="hint"
+              hidden
+            >
+              ?
+            </button>
           </div>
         </section>
 
@@ -91,6 +101,7 @@ export default function Dashboard() {
           <h2 id="offset-history">Offset history</h2>
           <Ranges />
         </div>
+        <div id="history-warning" className="small muted" role="status" hidden />
         <div className="chart">
           <div className="head">
             <h3
@@ -182,6 +193,7 @@ export default function Dashboard() {
           </dl>
         </section>
         <section className="chart" aria-labelledby="lock-history">
+          <div id="satellite-warning" className="small muted" hidden />
           <div className="head">
             <h3
               id="lock-history"

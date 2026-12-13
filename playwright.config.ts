@@ -12,13 +12,15 @@ export default defineConfig({
     : undefined,
   testDir: './tests',
   testMatch: '**/*.spec.ts',
-  workers: 1,
+  workers: staticExport ? 2 : 1,
   timeout: 45_000,
   expect: { timeout: 10_000 },
   use: {
     baseURL: staticExport ? staticURL : process.env.TEST_BASE_URL || 'http://localhost:3000',
     browserName: 'chromium',
     locale: 'en-US',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], colorScheme: 'light' } },

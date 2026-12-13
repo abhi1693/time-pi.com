@@ -146,3 +146,25 @@ test('history can render before the first clock sample', async ({ page }) => {
   await expect(page.locator('.tile.pending')).toHaveCount(0)
   await expect(page.locator('#plot-peers svg')).toBeVisible()
 })
+
+test.describe('setup instructions', () => {
+  test.use({ locateOnlyVisible: true })
+
+  test('show only the selected platform and service', async ({ page }) => {
+    if (process.env.TEST_STATIC === '1') await mockTelemetry(page)
+    await page.goto('/')
+    await page.getByRole('button', { name: /^(Use this|Set up) time server$/ }).click()
+    const dialog = page.getByRole('dialog')
+    const steps = dialog.locator('[data-setup]')
+    for (const platform of ['windows', 'macos', 'linux', 'android', 'ios', 'chromeos', 'other']) {
+      await dialog.locator('#setup-os').selectOption(platform)
+      await expect(steps).toHaveCount(1)
+      await expect(steps).toHaveAttribute('data-setup', platform === 'linux' ? 'chrony' : platform)
+      if (platform === 'linux') {
+        await dialog.locator('#setup-service').selectOption('timesyncd')
+        await expect(steps).toHaveCount(1)
+        await expect(steps).toHaveAttribute('data-setup', 'timesyncd')
+      }
+    }
+  })
+})
