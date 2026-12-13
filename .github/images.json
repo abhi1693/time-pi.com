@@ -1,0 +1,11 @@
+{
+  "schema-version": 1,
+  "images": [
+    {
+      "id": "time-pi",
+      "image": "ghcr.io/abhi1693/time-pi",
+      "platforms": ["linux/amd64", "linux/arm64"],
+      "smoke-script": "scripts/smoke-image.sh"
+    }
+  ]
+}

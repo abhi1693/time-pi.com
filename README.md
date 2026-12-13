@@ -33,6 +33,18 @@ Security checks run on the same events and weekly. They cover Git history for se
 
 The export tests read the generated files in `out/`. Browser tests expect a running dev server. Set `TEST_BASE_URL` to check a deployed site instead. Run `npm run format` to format the source.
 
+## Container image
+
+The Containers workflow builds and smoke-tests `ghcr.io/abhi1693/time-pi` on native Linux AMD64 and ARM64 runners. Pull requests, pushes to `master` and manual runs verify the image. Publishing a GitHub release tagged `vX.Y.Z` publishes the multi-platform image as `X.Y.Z` after scanning and attestation. Only stable releases advance `latest`.
+
+```sh
+docker build -t abhi1693/time-pi:local .
+bash scripts/smoke-image.sh abhi1693/time-pi:local
+docker run --rm --read-only --cap-drop ALL -p 127.0.0.1:8080:8080 abhi1693/time-pi:local
+```
+
+The container serves the static frontend on port 8080 and exposes `/health`. Route the two API paths below to the public telemetry backend on the same origin for live readings. Keep the backend's privacy filters and rate limits in place.
+
 ## Hosting
 
 Serve the static export at the domain root. Keep `/guide/` at its canonical URL and provide the following read-only endpoints on the same origin. The deployed site keeps its telemetry backend separate from this frontend.
