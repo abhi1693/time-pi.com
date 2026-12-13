@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   dashboard:
-    uses: abhi1693/actions/.github/workflows/node-ci.yml@v1
+    uses: abhi1693/actions/.github/workflows/node-ci.yml@4f96f7f9f779f7d407e50c49e83bfd8a993487a5 # v1.2.0
     with:
       node-version: '24'
       # Generate out/ before the export and browser tests, using one build.
