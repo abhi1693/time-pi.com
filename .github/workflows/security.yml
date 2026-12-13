@@ -1,0 +1,31 @@
+name: Security
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    permissions:
+      contents: read
+      security-events: write
+    uses: abhi1693/actions/.github/workflows/security.yml@v1
+    with:
+      secret-scan: true
+      workflow-lint: true
+      npm-audit: true
+      codeql-languages: '["javascript-typescript","actions"]'
+      codeql-trusted-workflows: >-
+        ["abhi1693/actions/.github/workflows/node-ci.yml@v1",
+         "abhi1693/actions/.github/workflows/security.yml@v1"]

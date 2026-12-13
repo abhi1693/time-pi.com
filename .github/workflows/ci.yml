@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dashboard:
+    uses: abhi1693/actions/.github/workflows/node-ci.yml@v1
+    with:
+      node-version: '24'
+      # Generate out/ before the export and browser tests, using one build.
+      checks: '["generate","lint","typecheck","test","integration"]'
+      scripts: >-
+        {"generate":"build","lint":"format:check","typecheck":"typecheck",
+         "test":"test","integration":"test:browser"}
+      project-env: '{"NEXT_TELEMETRY_DISABLED":"1","TEST_STATIC":"1"}'
+      browser: playwright
+      browser-results-path: test-results/

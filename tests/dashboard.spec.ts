@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Response } from '@playwright/test'
+import { mockTelemetry } from './telemetry'
 
 const hostname = 'ntp1.time-pi.com'
 const privateData =
@@ -20,6 +21,7 @@ async function checkWidth(page: Page) {
 }
 
 test('public clock, charts, setup and guide', async ({ page, isMobile }) => {
+  if (process.env.TEST_STATIC === '1') await mockTelemetry(page)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   // Exercise copy without reading or changing the developer's clipboard.
@@ -42,6 +44,7 @@ test('public clock, charts, setup and guide', async ({ page, isMobile }) => {
     await checkPublicSample(status)
     await checkPublicSample(history)
     await expect(page.locator('#server option:checked')).toHaveText(hostname)
+    await expect(page.locator('#tiles')).toContainText('Stratum')
     await expect(page.locator('#clock-time')).toHaveText(/\d+:\d+:\d+/)
     await expect(page.locator('#plot-reception svg')).toBeVisible()
     expect(privateData.test(await page.content())).toBe(false)

@@ -27,6 +27,10 @@ npx playwright install chromium
 npm run test:browser
 ```
 
+CI runs formatting, TypeScript, export and Chromium checks on pull requests and pushes to `master`. Run `npm run format:check` to check formatting. After building and installing Chromium, run `TEST_STATIC=1 npm run test:browser` to reproduce CI locally. Playwright serves `out/` with Python 3 on loopback and supplies synthetic clock and chart data. This mode checks the UI independently of the live telemetry service.
+
+Security checks run on the same events and weekly. They cover Git history for secrets, workflow syntax, npm dependencies and CodeQL for JavaScript, TypeScript and GitHub Actions. Both workflows support manual runs.
+
 The export tests read the generated files in `out/`. Browser tests expect a running dev server. Set `TEST_BASE_URL` to check a deployed site instead. Run `npm run format` to format the source.
 
 ## Hosting
