@@ -1,0 +1,45 @@
+# Time Pi
+
+[Time Pi](https://time-pi.com/) shows the time, satellite reception, stability and NTP comparisons for `ntp1.time-pi.com`. Configure an NTP client to use that hostname on UDP port 123. The [setup guide](https://time-pi.com/guide/) explains how to check the source and read the measurements.
+
+![Time Pi live NTP dashboard](public/social.png)
+
+## Development
+
+Use Node.js 24 and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000). Development requests to `/api/status` and `/api/history` use the public HTTPS endpoints. No local clock hardware or credentials are required. To test from a second device on a trusted network, set `DEV_ORIGIN` in an untracked `.env.local` to the dev machine’s hostname or address without a scheme or port. Restart the dev server after changing this setting.
+
+The App Router renders the dashboard, guide and discovery files at build time. `app/Dashboard.tsx` owns navigation and the clock selector. `app/Setup.tsx` handles OS detection and client configuration. `app/readings.js` updates the clock and SVG plots while the page is visible. Share a range with a link such as [24 hours of satellite data](https://time-pi.com/?range=24h#satellites).
+
+## Validation
+
+```sh
+npm run typecheck
+npm run build
+npm test
+npx playwright install chromium
+npm run test:browser
+```
+
+The export tests read the generated files in `out/`. Browser tests expect a running dev server. Set `TEST_BASE_URL` to check a deployed site instead. Run `npm run format` to format the source.
+
+## Hosting
+
+Serve the static export at the domain root. Keep `/guide/` at its canonical URL and provide the following read-only endpoints on the same origin. The deployed site keeps its telemetry backend separate from this frontend.
+
+| Endpoint | Purpose |
+| --- | --- |
+| [Status](https://time-pi.com/api/status?server=ntp1) | Fresh clock sample, lock, peers and stability. Send `Cache-Control: no-store`. |
+| [History](https://time-pi.com/api/history?server=ntp1&range=1h) | Clock, peer and satellite series. The range can be `1h`, `24h`, `7d` or `30d`. |
+
+The site publishes [robots.txt](https://time-pi.com/robots.txt), a [sitemap](https://time-pi.com/sitemap.xml), [llms.txt](https://time-pi.com/llms.txt) and a [plain-text reference](https://time-pi.com/llms-full.txt). Update the guide and text reference together. The sharing image in `public/social.png` is a 1200 × 630 rendering of `assets/social.svg`.
+
+## License and credits
+
+[GPL-3.0-or-later](LICENSE). The dashboard, chart logic and styling adapt [Jeff Geerling’s Time Pi](https://github.com/geerlingguy/time-pi/tree/131e012fdd9171287d2d334d99e5cb350649f0c3). This version adds the Next.js frontend, browser-local time, public setup guide, clock selection, lock timeline and interactive charts. Constellation comparisons draw on [Galmon](https://galmon.eu/) and [BIPM Circular T](https://www.bipm.org/en/time-ftp/circular-t).

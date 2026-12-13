@@ -1,0 +1,9 @@
+{
+  "name": "Time Pi NTP dashboard",
+  "short_name": "Time Pi",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#0d141d",
+  "background_color": "#0d141d",
+  "icons": [{"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"}]
+}

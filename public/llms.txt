@@ -1,0 +1,22 @@
+# Time Pi
+
+> Time Pi provides public NTP service at ntp1.time-pi.com on UDP port 123. The dashboard at https://time-pi.com/ tracks clock offset, stability and satellite reception.
+
+The server can switch between satellite timing, holdover and network time. Check live status before quoting the current source or stratum.
+
+## Documentation
+
+- [Setup and measurement reference](https://time-pi.com/llms-full.txt)
+- [Device setup guide and FAQ](https://time-pi.com/guide/)
+- [Reading the charts](https://time-pi.com/guide/#measurements)
+
+## Live data
+
+- [Clock dashboard](https://time-pi.com/)
+- [Latest status in JSON](https://time-pi.com/api/status?server=ntp1)
+- [Past hour in JSON](https://time-pi.com/api/history?server=ntp1&range=1h)
+
+## Optional
+
+- [Website source](https://github.com/abhi1693/time-pi.com)
+- [NTP best practices](https://www.rfc-editor.org/rfc/rfc8633)

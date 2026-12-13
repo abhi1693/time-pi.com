@@ -1,0 +1,35 @@
+# Time Pi
+
+Time Pi operates a public Network Time Protocol (NTP) server and a dashboard for observing its clock. The server accepts NTP on UDP port 123 at ntp1.time-pi.com. The dashboard uses HTTPS at https://time-pi.com/.
+
+## How do I sync a device?
+
+Enter ntp1.time-pi.com without a URL scheme or path. Keep other trusted sources if your client supports them.
+
+- Windows users can select Internet Time under Date and Time in Control Panel. Set the server, choose Update now, then verify with `w32tm /query /source`.
+- On macOS, select automatic time in System Settings under General, Date & Time, and set the network time server.
+- For Chrony, add `server ntp1.time-pi.com iburst` to the active configuration. Restart the service and check `chronyc -N sources -v`. An asterisk marks the selected source.
+- For systemd-timesyncd, use `NTP=ntp1.time-pi.com` under `[Time]`. Restart the service and check `timedatectl timesync-status`.
+- On routers, use the NTP client settings. A working web page alone does not confirm that the network passes NTP traffic.
+
+[Setup guide and troubleshooting](https://time-pi.com/guide/)
+
+## What do the readings mean?
+
+GNSS refers to satellite navigation systems. PPS is a pulse marking a second boundary. A server synchronized directly to its satellite reference reports stratum 1. During network fallback, another time server supplies the reference. Holdover means the clock is running on its last correction. A position fix and a time lock are separate measurements.
+
+The device offset is an estimate over HTTPS. Its uncertainty uses half the shortest recent round trip. Asymmetric network delays can bias it. For an NTP client, use measurements from that client. Stratum describes distance from a reference in the synchronization hierarchy and does not guarantee accuracy.
+
+## How do I get current data?
+
+- [Status JSON](https://time-pi.com/api/status?server=ntp1) includes the sample time in Unix seconds, status_text, chrony.stratum, chrony.ref and GNSS measurements. Chrony may be null while unavailable.
+- [History JSON](https://time-pi.com/api/history?server=ntp1&range=1h) accepts the range values 1h, 24h, 7d and 30d. The since and now fields bound the time window in Unix seconds. Treat missing intervals as gaps.
+
+Use the current API response for time-sensitive answers. Include the observation time and source. The dashboard refreshes status every five seconds and history every minute while visible. If a request returns HTTP 429, wait before retrying.
+
+## Sources
+
+- [Live measurements](https://time-pi.com/)
+- [NTP specification](https://www.rfc-editor.org/rfc/rfc5905)
+- [NTP operational guidance](https://www.rfc-editor.org/rfc/rfc8633)
+- [Time Pi website source](https://github.com/abhi1693/time-pi.com)
