@@ -183,10 +183,8 @@ test('switch between the public NTP hostname and the default while retaining the
   await expect(page.locator('#count-history')).toBeHidden()
   await expect(page.locator('#telemetry-note')).toContainText('time.jeffgeerling.com')
   await expect(page.locator('#ntp-chrony')).toHaveText('server ' + remote + ' iburst')
-  await expect(page.locator('#status-link')).toHaveAttribute(
-    'href',
-    new RegExp('server=' + remote + '$'),
-  )
+  const statusUrl = new URL('/api/status?server=' + remote, page.url())
+  await expect(page.locator('#status-link')).toHaveAttribute('href', statusUrl.href)
   await page.selectOption('#server', hostname)
   await expect(page).toHaveURL('/?server=ntp1.time-pi.com&range=24h#satellites')
   await expect(page.locator('#plot-reception svg')).toBeVisible()
