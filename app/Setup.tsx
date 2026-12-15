@@ -51,6 +51,7 @@ export default function Setup({ hostname }: { hostname: string }) {
               </svg>
             </button>
           </div>
+          <p id="ntp-note" className="small" hidden />
           <div className="setup-address">
             <div>
               <div className="small">Time server address</div>

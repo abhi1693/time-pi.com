@@ -1,6 +1,6 @@
 // Chart renderer adapted from geerlingguy/time-pi (GPL-3.0-or-later).
 // One controller owns live readings, timers and SVG for the selected clock.
-export function startDashboard() {
+export function startDashboard(usesPhc = false) {
   const $ = (id) => document.getElementById(id)
   const controller = new AbortController()
   const { signal } = controller
@@ -35,9 +35,12 @@ export function startDashboard() {
     ['GLONASS', 6, 'glo_utc', 'glo_gps', 'glo'],
     ['BeiDou', 3, 'bds_utc', null, 'bds'],
   ]
-  const SERVO = { sys: ['System vs PPS', '--s1', 'System'] }
+  const systemLabel = usesPhc ? 'System vs PHC' : 'System vs PPS'
+  const SERVO = { sys: [systemLabel, '--s1', 'System'] }
   const HELP = {
-    sys: 'How far the system clock is from the receiver’s pulse, as measured by Chrony. A smaller absolute value is better.',
+    sys: usesPhc
+      ? 'System clock offset from the precision hardware clock (PHC).'
+      : 'How far the system clock is from the receiver’s pulse, as measured by Chrony. A smaller absolute value is better.',
     freq: 'Chrony’s estimate of the system clock’s frequency error in parts per billion.',
     PPS: 'PPS is the once-per-second timing pulse from the satellite receiver.',
     sd: 'σ (sigma) is how much the offset wiggles around its average. Lower means steadier.',
@@ -238,7 +241,9 @@ export function startDashboard() {
       c = s.chrony,
       sys = s.servo.sys
     const pulse = s.pulse_age != null && s.pulse_age < 3
-    const current = pulse && sys?.age < 25 && sys.state === 2 && s.status === 'ok'
+    const phc = s.servo.phc
+    const referenceReady = usesPhc ? c?.ref === 'PHC' && phc?.state === 2 && phc.age < 25 : pulse
+    const current = referenceReady && sys?.age < 25 && sys.state === 2 && s.status === 'ok'
     const locked =
       s.status === 'ok' ? (st.locked_since ? Math.max(0, s.now - st.locked_since) : 0) : null
     const fix = { 0: 'No fix', 1: 'No fix', 2: '2D fix', 3: '3D fix' }[g.fix] ?? 'Fix ' + g.fix
@@ -266,9 +271,11 @@ export function startDashboard() {
               ? g.seen
                 ? 'The receiver hears signals but cannot calculate a position.'
                 : 'The receiver cannot hear any satellites yet.'
-              : !pulse
-                ? 'The receiver has a position. Waiting for its timing pulse.'
-                : 'The receiver has a position. Waiting for Chrony to accept the timing pulse.'
+              : usesPhc
+                ? 'Waiting for hardware clock synchronization.'
+                : !pulse
+                  ? 'The receiver has a position. Waiting for its timing pulse.'
+                  : 'The receiver has a position. Waiting for Chrony to accept the timing pulse.'
     $('sync-note').textContent =
       advice + (s.status_text === 'Holdover' ? ' Running on the last correction.' : '')
     $('reception-updated').textContent = 'Updated ' + localTime.format(s.now * 1000)
@@ -299,12 +306,16 @@ export function startDashboard() {
       el(
         'small',
         {},
-        c?.ref_time ? 'Last sync ' + localTime.format(c.ref_time * 1000) : 'No sync recorded',
+        c?.ref_time
+          ? 'Last sync ' + localTime.format(c.ref_time * 1000)
+          : usesPhc
+            ? 'Reference: ' + (c?.ref ?? 'unknown')
+            : 'No sync recorded',
       ),
     )
     const tiles = [
       tile(
-        'System vs PPS',
+        systemLabel,
         current ? liveOff(sys.offset) : '—',
         'σ 1h ' + si(h1.sys?.sd),
         HELP.sys,
@@ -332,14 +343,21 @@ export function startDashboard() {
         g.cno != null ? 'Mean C/N₀ · used' : 'Mean C/N₀ · tracked',
         HELP.cno,
       ),
-      tile(
-        'PPS',
-        pulse ? 'Active' : 'Waiting',
-        s.pulse_age == null
-          ? 'No pulses received'
-          : 'Last pulse ' + (s.pulse_age < 1 ? '<1s' : dur(s.pulse_age)) + ' ago',
-        HELP['PPS'],
-      ),
+      usesPhc
+        ? tile(
+            'PHC vs GNSS',
+            phc?.state === 2 && phc.age < 25 ? liveOff(phc.offset) : '—',
+            'σ 1h ' + si(h1.phc?.sd),
+            'Hardware clock offset from the satellite timing pulse.',
+          )
+        : tile(
+            'PPS',
+            pulse ? 'Active' : 'Waiting',
+            s.pulse_age == null
+              ? 'No pulses received'
+              : 'Last pulse ' + (s.pulse_age < 1 ? '<1s' : dur(s.pulse_age)) + ' ago',
+            HELP['PPS'],
+          ),
       tile(
         'Stratum',
         c ? String(c.stratum) : '—',
@@ -1043,7 +1061,7 @@ export function startDashboard() {
     plot($('plot-servo'), servo, h.since, h.now)
     legend('legend-servo', servo.length > 1 ? servo : [])
     const falsetickers = new Set((status?.peers ?? []).filter((p) => p.state === 'x').map((p) => p.name))
-    const comparisons = h.comparisons ?? []
+    const comparisons = h.comparisons ?? Object.keys(h.peers).sort()
     const peers = comparisons
       .filter((name) => h.peers[name]?.length && !falsetickers.has(name))
       .map((name) => ({
@@ -1119,6 +1137,11 @@ export function startDashboard() {
       const firstSample = !status
       lastSuccess = t1
       lastWallTime = wallTime
+      if (!s.comparisons)
+        s.comparisons = s.peers
+          .filter((peer) => peer.mode === '^')
+          .map((peer) => peer.name)
+          .sort()
       status = s
       // Replace the placeholder immediately, then tick on server-second boundaries.
       clearTimeout(tickTimer)
@@ -1175,6 +1198,9 @@ export function startDashboard() {
       const data = await response.json()
       if (signal.aborted || request !== historyRequest) return
       history = chartHistory(data, requested)
+      const hasReception = Array.isArray(data.reception)
+      $('lock-history').closest('section').hidden = !hasReception
+      $('count-history').hidden = !hasReception
       renderHistory()
       historyWarning()
     } catch {

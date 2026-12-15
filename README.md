@@ -4,6 +4,8 @@
 
 ![Time Pi live NTP dashboard](public/social.png)
 
+Select [ntp-01.jeffgeerling.com](https://time-pi.com/?server=ntp-01.jeffgeerling.com) to see readings from its upstream studio Pi at [time.jeffgeerling.com](https://time.jeffgeerling.com/). The public NTP endpoint serves stratum 2. The studio Pi reports its own hardware clock and satellite lock.
+
 ## Development
 
 Use Node.js 24 and npm.
@@ -57,6 +59,8 @@ Serve the static export at the domain root. Keep `/guide/` at its canonical URL 
 | --- | --- |
 | [Status](https://time-pi.com/api/status?server=ntp1) | Fresh clock sample, lock, peers and stability. Send `Cache-Control: no-store`. |
 | [History](https://time-pi.com/api/history?server=ntp1&range=1h) | Clock, peer and satellite series. The range can be `1h`, `24h`, `7d` or `30d`. |
+
+Declare public NTP hostnames in `app/clocks.ts`. Both endpoints accept the configured server ID or, by default, the NTP hostname. Configure the corresponding allowlisted telemetry source on the backend. Set `telemetryHost` when readings come from a separate clock and `reference` to `PHC` for a hardware clock. Omit `reception` for feeds without satellite history.
 
 The site publishes [robots.txt](https://time-pi.com/robots.txt), a [sitemap](https://time-pi.com/sitemap.xml), [llms.txt](https://time-pi.com/llms.txt) and a [plain-text reference](https://time-pi.com/llms-full.txt). Update the guide and text reference together. The dashboard and guide use the clock mark from `public/favicon.svg`. Its raster exports include the 512×512 `/logo.png` used for `og:logo` and structured data, a 192px manifest icon, a 180px Apple touch icon and a multi-size favicon. The sharing image in `public/social.png` is a 1200 × 630 rendering of `assets/social.svg`.
 

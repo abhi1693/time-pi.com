@@ -168,3 +168,26 @@ test.describe('setup instructions', () => {
     }
   })
 })
+
+test('switch between the public NTP hostname and the default while retaining the range', async ({
+  page,
+}) => {
+  const remote = 'ntp-01.jeffgeerling.com'
+  await mockTelemetry(page)
+  await page.route('**/api/status?server=' + remote, (route) => route.fulfill({ status: 503 }))
+  await page.route('**/api/history?server=' + remote + '&range=24h', (route) =>
+    route.fulfill({ json: { now: 86400, since: 0, step: 240, peers: {}, servo: {} } }),
+  )
+  await page.goto('/?server=time.jeffgeerling.com&range=24h#satellites')
+  await expect(page.locator('#server')).toHaveValue(remote)
+  await expect(page.locator('#count-history')).toBeHidden()
+  await expect(page.locator('#telemetry-note')).toContainText('time.jeffgeerling.com')
+  await expect(page.locator('#ntp-chrony')).toHaveText('server ' + remote + ' iburst')
+  await expect(page.locator('#status-link')).toHaveAttribute(
+    'href',
+    new RegExp('server=' + remote + '$'),
+  )
+  await page.selectOption('#server', hostname)
+  await expect(page).toHaveURL('/?server=ntp1.time-pi.com&range=24h#satellites')
+  await expect(page.locator('#plot-reception svg')).toBeVisible()
+})

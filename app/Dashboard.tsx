@@ -1,5 +1,5 @@
 import Mount from './Mount'
-import { clocks } from './site'
+import { clocks } from './clocks'
 import Setup from './Setup'
 
 function Ranges() {
@@ -15,8 +15,7 @@ function Ranges() {
 }
 
 export default function Dashboard() {
-  const selected = clocks[0]
-  const hostname = selected + '.time-pi.com'
+  const { hostname, server: selected } = clocks[0]
   return (
     <>
       <Mount />
@@ -27,10 +26,17 @@ export default function Dashboard() {
             Time Pi<span className="sr-only"> NTP dashboard</span>
           </h1>
           <div className="server-picker">
-            <select id="server" autoComplete="off" aria-label="Time server" defaultValue={selected}>
-              {clocks.map((key) => (
-                <option key={key} value={key}>
-                  {key}.time-pi.com
+            <select id="server" autoComplete="off" aria-label="Time server" defaultValue={hostname}>
+              {clocks.map((clock) => (
+                <option
+                  key={clock.hostname}
+                  value={clock.hostname}
+                  data-key={clock.alias ?? clock.server}
+                  data-server={clock.server}
+                  data-reference={clock.reference}
+                  data-telemetry={clock.telemetryHost}
+                >
+                  {clock.hostname}
                 </option>
               ))}
             </select>
@@ -53,6 +59,7 @@ export default function Dashboard() {
             <span id="status-text">Connecting…</span>
           </div>
         </header>
+        <p id="telemetry-note" className="small muted" hidden />
 
         <nav aria-label="Dashboard sections" className="jump">
           <a href="#offset-history">Offsets</a>
@@ -278,7 +285,7 @@ export default function Dashboard() {
 
         <footer>
           <p>
-            Time Pi serves Network Time Protocol (NTP) requests at{' '}
+            <span id="server-description">Time Pi serves Network Time Protocol (NTP) requests at</span>{' '}
             <strong id="server-host">{hostname}</strong> on UDP port 123.{' '}
             <a href="/guide/#measurements">How to read the charts</a>
           </p>

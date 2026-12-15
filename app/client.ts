@@ -44,18 +44,51 @@ export function mountDashboard() {
   const events = new AbortController()
   const { signal } = events
   const server = document.querySelector<HTMLSelectElement>('#server')!
-  const requested = new URLSearchParams(location.search).get('server')
-  const selected = Array.from(server.options).find((opt) => opt.value === requested) || server.options[0]
+  const pageUrl = new URL(location.href)
+  const requested = pageUrl.searchParams.get('server')
+  const match = Array.from(server.options).find(
+    (opt) =>
+      opt.value === requested || opt.dataset.key === requested || opt.dataset.telemetry === requested,
+  )
+  const selected = match ?? server.options[0]
   server.value = selected.value
-  const hostname = selected.text
+  if (match && requested !== selected.value) {
+    pageUrl.searchParams.set('server', selected.value)
+    history.replaceState(history.state, '', pageUrl)
+  }
+  const { telemetry, reference, server: upstreamServer } = selected.dataset
+  const hostname = selected.value
+  if (telemetry && telemetry !== hostname) {
+    const source = document.getElementById('telemetry-note')!
+    source.textContent = `Clock and satellite readings come from ${telemetry}. For NTP, use ${hostname}.`
+    source.hidden = false
+    document.getElementById('server-description')!.textContent = 'Public NTP server'
+    const note = document.getElementById('ntp-note')!
+    note.textContent = `The dashboard shows ${telemetry}. Use the separate public NTP server below to sync your device.`
+    note.hidden = false
+    document.getElementById('setup-title')!.textContent = 'Use the public NTP server'
+  }
+  if (selected !== server.options[0]) {
+    document.querySelector('#setup-dialog a[href="/guide/"]')!.textContent =
+      'Setup guide for ' + server.options[0].value
+  }
+  if (reference === 'PHC') {
+    document.querySelector('#clock-offset')!.textContent = 'System clock vs hardware clock'
+    document
+      .querySelector('#clock-offset')!
+      .setAttribute(
+        'data-help',
+        'The line shows the mean system offset from the hardware clock. The band shows the minimum and maximum.',
+      )
+  }
   document.getElementById('server-host')!.textContent = hostname
   document.getElementById('ntp-address')!.textContent = hostname
   document.getElementById('ntp-chrony')!.textContent = `server ${hostname} iburst`
   document.getElementById('ntp-timesyncd')!.textContent = `NTP=${hostname}`
-  for (const id of ['status-link', 'history-link']) {
-    const link = document.querySelector<HTMLAnchorElement>('#' + id)!
+  for (const endpoint of ['status', 'history']) {
+    const link = document.querySelector<HTMLAnchorElement>('#' + endpoint + '-link')!
     const url = new URL(link.href)
-    url.searchParams.set('server', selected.value)
+    url.searchParams.set('server', upstreamServer ?? hostname)
     link.href = url.href
   }
   server.addEventListener(
@@ -132,7 +165,7 @@ export function mountDashboard() {
     { signal },
   )
 
-  const stop = startDashboard()
+  const stop = startDashboard(reference === 'PHC')
   return () => {
     events.abort()
     resetCopy()
